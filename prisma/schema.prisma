@@ -1,0 +1,124 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model contrato {
+  id_contrato                             Int       @id @default(autoincrement())
+  id_inquilino                            Int
+  id_inmueble                             Int
+  monto_mensual                           Decimal   @db.Decimal(10, 2)
+  fecha_inicio                            DateTime  @db.Date
+  fecha_fin                               DateTime  @db.Date
+  creado_por                              Int?
+  terminado_por                           Int?
+  usuario_contrato_creado_porTousuario    usuario?  @relation("contrato_creado_porTousuario", fields: [creado_por], references: [id_usuario], onDelete: Restrict, onUpdate: Restrict, map: "fk_contrato_creado")
+  inmueble                                inmueble  @relation(fields: [id_inmueble], references: [id_inmueble], onUpdate: Restrict, map: "fk_contrato_inmueble")
+  inquilino                               inquilino @relation(fields: [id_inquilino], references: [id_inquilino], onUpdate: Restrict, map: "fk_contrato_inquilino")
+  usuario_contrato_terminado_porTousuario usuario?  @relation("contrato_terminado_porTousuario", fields: [terminado_por], references: [id_usuario], onDelete: Restrict, onUpdate: Restrict, map: "fk_contrato_terminado")
+  pago                                    pago[]
+
+  @@index([creado_por], map: "fk_contrato_creado")
+  @@index([id_inmueble], map: "fk_contrato_inmueble")
+  @@index([id_inquilino], map: "fk_contrato_inquilino")
+  @@index([terminado_por], map: "fk_contrato_terminado")
+}
+
+model imagenes {
+  id         Int      @id @default(autoincrement())
+  InmuebleId Int
+  url        String   @db.VarChar(255)
+  inmueble   inmueble @relation(fields: [InmuebleId], references: [id_inmueble], onUpdate: Restrict, map: "fk_imagenes_inmueble")
+
+  @@index([InmuebleId], map: "fk_imagenes_inmueble")
+}
+
+model inmueble {
+  id_inmueble    Int              @id @default(autoincrement())
+  id_propietario Int
+  direccion      String           @db.VarChar(255)
+  tipo           inmueble_tipo?
+  estado         inmueble_estado? @default(disponible)
+  contrato       contrato[]
+  imagenes       imagenes[]
+  propietario    propietario      @relation(fields: [id_propietario], references: [id_propietario], onUpdate: Restrict, map: "fk_inmueble_propietario")
+
+  @@index([id_propietario], map: "fk_inmueble_propietario")
+}
+
+model inquilino {
+  id_inquilino Int        @id @default(autoincrement())
+  nombre       String     @db.VarChar(100)
+  apellido     String     @db.VarChar(100)
+  dni          String     @unique(map: "dni") @db.VarChar(20)
+  telefono     String?    @db.VarChar(20)
+  direccion    String?    @db.VarChar(255)
+  contrato     contrato[]
+}
+
+model pago {
+  id_pago                           Int          @id @default(autoincrement())
+  id_contrato                       Int
+  fecha_pago                        DateTime     @db.Date
+  monto_pagado                      Decimal      @db.Decimal(10, 2)
+  mes_correspondiente               Int          @db.TinyInt
+  anio_correspondiente              Int          @db.SmallInt
+  estado                            pago_estado? @default(activo)
+  creado_por                        Int
+  anulado_por                       Int?
+  usuario_pago_anulado_porTousuario usuario?     @relation("pago_anulado_porTousuario", fields: [anulado_por], references: [id_usuario], onDelete: Restrict, onUpdate: Restrict, map: "fk_pago_anulado")
+  contrato                          contrato     @relation(fields: [id_contrato], references: [id_contrato], onUpdate: Restrict, map: "fk_pago_contrato")
+  usuario_pago_creado_porTousuario  usuario      @relation("pago_creado_porTousuario", fields: [creado_por], references: [id_usuario], onUpdate: Restrict, map: "fk_pago_creado")
+
+  @@index([anulado_por], map: "fk_pago_anulado")
+  @@index([id_contrato], map: "fk_pago_contrato")
+  @@index([creado_por], map: "fk_pago_creado")
+}
+
+model propietario {
+  id_propietario Int        @id @default(autoincrement())
+  nombre         String     @db.VarChar(100)
+  apellido       String     @db.VarChar(100)
+  dni            String     @unique(map: "dni") @db.VarChar(20)
+  telefono       String?    @db.VarChar(20)
+  direccion      String?    @db.VarChar(255)
+  inmueble       inmueble[]
+}
+
+model usuario {
+  id_usuario                               Int         @id @default(autoincrement())
+  nombre                                   String      @db.VarChar(100)
+  email                                    String      @unique(map: "email") @db.VarChar(150)
+  contrasena_hash                          String      @db.VarChar(255)
+  rol                                      usuario_rol
+  contrato_contrato_creado_porTousuario    contrato[]  @relation("contrato_creado_porTousuario")
+  contrato_contrato_terminado_porTousuario contrato[]  @relation("contrato_terminado_porTousuario")
+  pago_pago_anulado_porTousuario           pago[]      @relation("pago_anulado_porTousuario")
+  pago_pago_creado_porTousuario            pago[]      @relation("pago_creado_porTousuario")
+}
+
+enum inmueble_tipo {
+  Casa
+  Departamento
+  Local_de_negocio @map("Local de negocio")
+}
+
+enum inmueble_estado {
+  disponible
+  suspendido
+}
+
+enum usuario_rol {
+  administrador
+  empleado
+}
+
+enum pago_estado {
+  activo
+  anulado
+}
